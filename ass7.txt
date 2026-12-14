@@ -1,0 +1,81 @@
+# ML 3 K-means 
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+
+# Step 1: Load dataset
+data = pd.read_csv("sales_data_sample.csv", encoding="unicode_escape")
+
+print("First five rows:")
+print(data.head())
+
+# Step 2: Select numerical features
+X = data[["QUANTITYORDERED", "PRICEEACH", "SALES"]]
+
+# Step 3: Handle missing values
+X = X.fillna(X.median())
+
+# Step 4: Feature scaling
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# Step 5: Apply Elbow Method
+wcss = []
+
+for k in range(1, 11):
+    kmeans = KMeans(
+        n_clusters=k,
+        random_state=42,
+        n_init=10
+    )
+
+    kmeans.fit(X_scaled)
+
+    wcss.append(kmeans.inertia_)
+
+# Step 6: Plot Elbow Graph
+plt.plot(range(1, 11), wcss, marker='o')
+
+plt.title("Elbow Method")
+plt.xlabel("Number of Clusters (K)")
+plt.ylabel("WCSS")
+plt.show()
+
+# Step 7: Choose optimal number of clusters
+# Change K after observing the elbow graph
+optimal_k = 3
+
+# Step 8: Apply K-Means clustering
+kmeans = KMeans(
+    n_clusters=optimal_k,
+    random_state=42,
+    n_init=10
+)
+
+data["Cluster"] = kmeans.fit_predict(X_scaled)
+
+# Step 9: Display cluster results
+print("\nCluster Assignments:")
+print(data[["QUANTITYORDERED", "PRICEEACH", "SALES", "Cluster"]].head(10))
+
+print("\nNumber of records in each cluster:")
+print(data["Cluster"].value_counts().sort_index())
+
+# Step 10: Visualize clusters
+plt.figure(figsize=(8, 5))
+
+sns.scatterplot(
+    x=data["QUANTITYORDERED"],
+    y=data["SALES"],
+    hue=data["Cluster"],
+    palette="viridis"
+)
+
+plt.title("K-Means Clustering of Sales Data")
+plt.xlabel("Quantity Ordered")
+plt.ylabel("Sales")
+plt.show()

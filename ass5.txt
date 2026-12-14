@@ -1,0 +1,256 @@
+# // ML 1. uber fare prediction 
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+
+# ------------------------------------------------
+# STEP 1: LOAD THE DATASET
+# ------------------------------------------------
+
+df = pd.read_csv("uber.csv")
+
+print("First five rows:")
+print(df.head())
+
+print("\nDataset Information:")
+print(df.info())
+
+print("\nMissing Values:")
+print(df.isnull().sum())
+
+
+# ------------------------------------------------
+# STEP 2: DATA PREPROCESSING
+# ------------------------------------------------
+
+# Remove unnecessary columns
+df.drop(columns=["Unnamed: 0", "key"], errors="ignore", inplace=True)
+
+# Convert pickup_datetime into datetime format
+df["pickup_datetime"] = pd.to_datetime(
+    df["pickup_datetime"], errors="coerce", utc=True
+)
+
+# Remove rows with missing values
+df.dropna(inplace=True)
+
+# Extract useful time features
+df["hour"] = df["pickup_datetime"].dt.hour
+df["day"] = df["pickup_datetime"].dt.day
+df["month"] = df["pickup_datetime"].dt.month
+df["year"] = df["pickup_datetime"].dt.year
+df["day_of_week"] = df["pickup_datetime"].dt.dayofweek
+
+# Remove original datetime column
+df.drop(columns=["pickup_datetime"], inplace=True)
+
+# Remove invalid fare values
+df = df[df["fare_amount"] > 0]
+
+# Remove invalid passenger counts
+df = df[df["passenger_count"].between(1, 6)]
+
+# Keep coordinates within the New York City region
+df = df[
+    df["pickup_longitude"].between(-75, -72) &
+    df["dropoff_longitude"].between(-75, -72) &
+    df["pickup_latitude"].between(40, 42) &
+    df["dropoff_latitude"].between(40, 42)
+]
+
+# Calculate distance using Haversine formula
+def calculate_distance(lat1, lon1, lat2, lon2):
+
+    lat1, lon1, lat2, lon2 = map(
+        np.radians, [lat1, lon1, lat2, lon2]
+    )
+
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+
+    a = (
+        np.sin(dlat / 2)**2 +
+        np.cos(lat1) * np.cos(lat2) * np.sin(dlon / 2)**2
+    )
+
+    c = 2 * np.arcsin(np.sqrt(a))
+
+    return 6371 * c
+
+df["distance"] = calculate_distance(
+    df["pickup_latitude"],
+    df["pickup_longitude"],
+    df["dropoff_latitude"],
+    df["dropoff_longitude"]
+)
+
+# Remove zero-distance and unusually long trips
+df = df[df["distance"].between(0.1, 100)]
+
+print("\nDataset after preprocessing:")
+print(df.head())
+print("Shape:", df.shape)
+
+
+# ------------------------------------------------
+# STEP 3: IDENTIFY AND REMOVE OUTLIERS
+# ------------------------------------------------
+
+# Visualize fare amount before removing outliers
+plt.figure(figsize=(8, 5))
+sns.boxplot(x=df["fare_amount"])
+plt.title("Outliers Before Removal")
+plt.show()
+
+# Calculate IQR
+Q1 = df["fare_amount"].quantile(0.25)
+Q3 = df["fare_amount"].quantile(0.75)
+
+IQR = Q3 - Q1
+
+lower_limit = Q1 - 1.5 * IQR
+upper_limit = Q3 + 1.5 * IQR
+
+print("\nLower Limit:", lower_limit)
+print("Upper Limit:", upper_limit)
+
+# Remove fare outliers
+df = df[
+    df["fare_amount"].between(lower_limit, upper_limit)
+]
+
+print("Shape after removing outliers:", df.shape)
+
+# Visualize after removing outliers
+plt.figure(figsize=(8, 5))
+sns.boxplot(x=df["fare_amount"])
+plt.title("Outliers After Removal")
+plt.show()
+
+
+# ------------------------------------------------
+# STEP 4: CHECK CORRELATION
+# ------------------------------------------------
+
+correlation = df.corr(numeric_only=True)
+
+print("\nCorrelation Matrix:")
+print(correlation)
+
+plt.figure(figsize=(10, 7))
+sns.heatmap(
+    correlation,
+    annot=True,
+    cmap="coolwarm",
+    fmt=".2f"
+)
+
+plt.title("Correlation Heatmap")
+plt.show()
+
+
+# ------------------------------------------------
+# STEP 5: SEPARATE FEATURES AND TARGET
+# ------------------------------------------------
+
+X = df.drop("fare_amount", axis=1)
+y = df["fare_amount"]
+
+
+# ------------------------------------------------
+# STEP 6: SPLIT THE DATASET
+# ------------------------------------------------
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42
+)
+
+print("\nTraining data:", X_train.shape)
+print("Testing data:", X_test.shape)
+
+
+# ------------------------------------------------
+# STEP 7: LINEAR REGRESSION
+# ------------------------------------------------
+
+lr = LinearRegression()
+
+lr.fit(X_train, y_train)
+
+lr_pred = lr.predict(X_test)
+
+
+# ------------------------------------------------
+# STEP 8: RANDOM FOREST REGRESSION
+# ------------------------------------------------
+
+rf = RandomForestRegressor(
+    n_estimators=100,
+    max_depth=20,
+    random_state=42,
+    n_jobs=-1
+)
+
+rf.fit(X_train, y_train)
+
+rf_pred = rf.predict(X_test)
+
+
+# ------------------------------------------------
+# STEP 9: MODEL EVALUATION
+# ------------------------------------------------
+
+def evaluate_model(name, y_test, y_pred):
+
+    r2 = r2_score(y_test, y_pred)
+
+    rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+
+    mae = mean_absolute_error(y_test, y_pred)
+
+    print("\n", name)
+    print("R2 Score:", round(r2, 4))
+    print("RMSE:", round(rmse, 4))
+    print("MAE:", round(mae, 4))
+
+    return [r2, rmse, mae]
+
+
+lr_scores = evaluate_model(
+    "Linear Regression", y_test, lr_pred
+)
+
+rf_scores = evaluate_model(
+    "Random Forest Regression", y_test, rf_pred
+)
+
+
+# ------------------------------------------------
+# STEP 10: COMPARE BOTH MODELS
+# ------------------------------------------------
+
+results = pd.DataFrame(
+    [lr_scores, rf_scores],
+    columns=["R2 Score", "RMSE", "MAE"],
+    index=["Linear Regression", "Random Forest"]
+)
+
+print("\nModel Comparison:")
+print(results)
+
+# Plot model comparison
+results.plot(kind="bar", figsize=(9, 5))
+
+plt.title("Linear Regression vs Random Forest")
+plt.ylabel("Score")
+plt.xticks(rotation=0)
+plt.grid(axis="y")
+plt.show()

@@ -1,0 +1,54 @@
+# ML2 Gradient descent to find local minima
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Step 1: Define the function
+def f(x):
+    return x**2 + 4*x + 4
+
+# Step 2: Define the derivative
+def df(x):
+    return 2*x + 4
+
+# Step 3: Implement Gradient Descent
+def gradient_descent(starting_point, learning_rate, iterations):
+    x = starting_point
+
+    for i in range(iterations):
+        x = x - learning_rate * df(x)
+
+        print(f"Iteration {i+1}: x = {x:.4f}, f(x) = {f(x):.4f}")
+
+    return x
+
+# Step 4: Initialize parameters
+starting_point = 0
+learning_rate = 0.1
+iterations = 100
+
+# Step 5: Find the minimum
+minimum = gradient_descent(starting_point, learning_rate, iterations)
+
+print("\nLocal Minimum:")
+print(f"x = {minimum:.4f}")
+print(f"f(x) = {f(minimum):.4f}")
+
+# Step 6: Plot the function
+x_vals = np.linspace(-10, 2, 100)
+y_vals = f(x_vals)
+
+plt.plot(x_vals, y_vals, label="f(x) = x^2 + 4x + 4")
+
+# Mark the minimum point
+plt.scatter(minimum, f(minimum), color='red', label="Local Minimum")
+
+# Step 7: Add graph labels
+plt.xlabel("x")
+plt.ylabel("f(x)")
+plt.title("Gradient Descent Visualization")
+plt.legend()
+plt.grid()
+
+# Step 8: Display the graph
+plt.show()

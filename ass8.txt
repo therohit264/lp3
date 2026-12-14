@@ -1,0 +1,71 @@
+# Ml 4 KNN
+import pandas as pd
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+# Step 1: Load dataset
+data = pd.read_csv("diabetes.csv")
+
+print("First five rows of dataset:")
+print(data.head())
+
+# Step 2: Separate features and target
+X = data.drop("Outcome", axis=1)
+y = data["Outcome"]
+
+# Step 3: Handle invalid zero values
+zero_columns = [
+    "Glucose",
+    "BloodPressure",
+    "SkinThickness",
+    "Insulin",
+    "BMI"
+]
+
+X[zero_columns] = X[zero_columns].replace(0, pd.NA)
+
+# Replace missing values with column median
+X = X.fillna(X.median())
+
+# Step 4: Split dataset into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+# Step 5: Feature scaling
+scaler = StandardScaler()
+
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# Step 6: Create and train KNN classifier
+knn = KNeighborsClassifier(n_neighbors=5)
+
+knn.fit(X_train, y_train)
+
+# Step 7: Predict test data
+y_pred = knn.predict(X_test)
+
+# Step 8: Calculate accuracy
+accuracy = accuracy_score(y_test, y_pred)
+
+print("\nAccuracy:", accuracy)
+
+# Step 9: Display confusion matrix
+print("\nConfusion Matrix:")
+print(confusion_matrix(y_test, y_pred))
+
+# Step 10: Display classification report
+print("\nClassification Report:")
+print(classification_report(
+    y_test,
+    y_pred,
+    target_names=["Non-Diabetic", "Diabetic"],
+    zero_division=0
+))
